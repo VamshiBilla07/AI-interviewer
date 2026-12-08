@@ -1,5 +1,0 @@
-[phases.setup]
-nixPkgs = ["nodejs_22", "python312", "gcc"]
-
-[phases.install]
-cmds = ["npm --prefix backend ci"]

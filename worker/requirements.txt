@@ -1,0 +1,3 @@
+livekit-agents[deepgram,elevenlabs,openai,silero]~=1.8.12
+aiohttp>=3.10,<4
+python-dotenv>=1,<2

@@ -1,0 +1,29 @@
+/* screen-specific helpers, prefixed 'setup-' */
+.setup-dots{background-image:radial-gradient(rgba(17,17,17,.13) 1px,transparent 1.4px);background-size:14px 14px}
+.setup-px{position:absolute;display:flex;align-items:center;justify-content:center;font:700 8px/1 'JetBrains Mono',monospace}
+
+.setup-credits {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #d8d1ef;
+  border-radius: 14px;
+  background: #f8f5ff;
+}
+.setup-credits__header { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.setup-credits__header h2 { margin: 0; font-size: 16px; }
+.setup-credits__header span, .setup-credits p { margin: 0; font-size: 14px; }
+.setup-credits__plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.setup-credits__plans button, .setup-credits__retry {
+  border: 1px solid #a596d2;
+  border-radius: 8px;
+  padding: 7px;
+  background: #fff;
+  color: #241742;
+  cursor: pointer;
+}
+.setup-credits__plans button { display: grid; justify-items: center; gap: 3px; }
+.setup-credits__plans button strong { font-size: 19px; }
+.setup-credits__plans button span { font-size: 13px; }
+.setup-credits__plans button:disabled { opacity: .6; cursor: default; }
+.setup-start { min-height: 52px; border-radius: 12px; background: #111; color: #fff; font-size: 16px; font-weight: 600; }

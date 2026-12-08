@@ -1,0 +1,68 @@
+/* screen-specific helpers, prefixed 'interview-' */
+.interview-dots{background-image:radial-gradient(rgba(17,17,17,.13) 1px,transparent 1.4px);background-size:14px 14px}
+.interview-px{position:absolute;display:flex;align-items:center;justify-content:center;font:700 11px/1 'JetBrains Mono',monospace}
+
+.interview-notice { margin: 12px 24px; }
+.interview-resume { padding: 18px; max-height: 560px; overflow: auto; overflow-wrap: anywhere; }
+.interview-resume p { white-space: pre-wrap; font-size: 15px; line-height: 1.5; }
+.interview-self {
+  position: relative; align-self: flex-end; margin: 0 16px; width: 144px;
+  height: 100px; border: 1.5px solid; border-radius: 14px; overflow: hidden;
+  background: #e4e4de;
+}
+.interview-self video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.interview-self span {
+  position: absolute; bottom: 6px; left: 6px; padding: 3px 6px;
+  background: #111; color: #fff; border-radius: 6px;
+  font: 700 11px 'JetBrains Mono', monospace;
+}
+.interview-draft {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f4f1ff;
+  overflow-wrap: anywhere;
+}
+.interview-draft span { color: var(--honu-violet-text); font-size: 13px; font-weight: 700; }
+.interview-draft p { margin: 4px 0 0; color: var(--honu-ink); font-size: 15px; line-height: 1.5; }
+
+.interview-stage {
+  flex: 999 1 580px; min-width: 0; min-height: 490px; display: flex; flex-direction: column;
+  border: 2px solid #18181b; border-radius: 22px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 14%, #ebe8ff, transparent 60%), #f6f5ee;
+}
+.interview-stage__meta, .interview-answer-action, .interview-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+}
+.interview-stage__meta { justify-content: space-between; padding: 16px 20px; font: 600 13px var(--honu-font-mono); }
+.interview-phase { padding: 7px 12px; border-radius: 20px; background: #fff; }
+.interview-phase::before { display: inline-block; content: ''; margin-right: 7px; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.interview-prompt { flex: 1; display: grid; align-content: center; justify-items: center; gap: 20px; padding: 24px clamp(16px, 4vw, 54px); text-align: center; }
+.interview-prompt h1 { max-width: 30ch; margin: 0; font-size: clamp(22px, 2.8vw, 38px); line-height: 1.16; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.interview-avatar { position: relative; width: 108px; height: 108px; filter: drop-shadow(3px 3px 0 #171717); }
+.interview-avatar > div { position: absolute; width: 308px; height: 308px; transform: scale(.35); transform-origin: top left; }
+.interview-caption { max-width: 56ch; margin: 0; color: #463373; overflow-wrap: anywhere; line-height: 1.45; }
+.interview-controls { padding: 16px 20px; background: #fff; border-top: 1px solid #d9d7d0; }
+.interview-answer-action { justify-content: space-between; padding-bottom: 12px; }
+.interview-answer-action p, .interview-empty { margin: 0; color: #55554f; font-size: 14px; line-height: 1.5; }
+.interview-answer-action p { flex: 1 1 180px; }
+.interview-toolbar button, .interview-primary, .interview-notice button { padding: 9px 14px; min-height: 44px; border-radius: 9px; color: #242325; border: 1px solid #cfcdc6; background: #fff; font: inherit; cursor: pointer; }
+.interview-toolbar button[aria-pressed=true] { border-color: #917ba8; background: #f1ebff; }
+.interview-primary { background: #25173c; color: white; border-color: #25173c; font-weight: 600; }
+.interview-controls button:disabled { opacity: .55; cursor: default; }
+.interview-exit { width: min(430px, calc(100% - 32px)); border: 2px solid #171717; border-radius: 16px; padding: 24px; }
+.interview-exit::backdrop { background: #17152280; }
+.interview-exit h2 { margin: 0; }
+.interview-exit p { line-height: 1.5; }
+@media (max-width: 680px) {
+  .interview-stage { min-height: auto; }
+  .interview-prompt { padding: 14px 16px 22px; gap: 12px; }
+  .interview-avatar { width: 68px; height: 68px; }
+  .interview-avatar > div { transform: scale(.22); }
+  .interview-controls, .interview-stage__meta { padding: 12px; }
+  .interview-toolbar { gap: 6px; }
+  .interview-toolbar button { flex: 1 1 auto; font-size: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-phase=speaking] .interview-avatar { animation: interview-speak .75s ease-in-out infinite alternate; }
+  @keyframes interview-speak { to { transform: translateY(-3px); } }
+}

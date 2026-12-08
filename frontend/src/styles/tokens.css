@@ -1,0 +1,39 @@
+/* Honu design tokens. The screens currently use these values inline (exported 1:1 from the
+   design canvas); prefer these variables when you refactor or add new UI. See DESIGN.md. */
+:root {
+  /* surfaces */
+  --honu-bg: #FAFAF7;          /* page background */
+  --honu-surface: #FFFFFF;     /* cards, panels */
+  --honu-surface-muted: #EDEDE7; /* unselected chips, secondary buttons */
+  --honu-stage: #F1F1EC;       /* interview stage */
+  --honu-line: #111111;        /* 2px outlines */
+
+  /* text */
+  --honu-ink: #111111;
+  --honu-ink-muted: #55554F;
+  --honu-ink-subtle: #6E6E66;
+  --honu-on-dark: #FFFFFF;
+
+  /* accents — each has one job */
+  --honu-black: #111111;       /* primary buttons */
+  --honu-blue: #2B4CFF;        /* selection, links, Honu speaking */
+  --honu-blue-hover: #1A35D6;
+  --honu-tomato: #FF4A1C;      /* Roast, destructive (End interview), mute */
+  --honu-tomato-text: #D93A0E; /* tomato for text on light backgrounds */
+  --honu-yellow: #FFD23F;      /* Improve, scores, Honu avatar */
+  --honu-yellow-deep: #F5C400;
+  --honu-violet: #7B5CFF;      /* AI interview (paid), the user's voice */
+  --honu-violet-text: #5B3CE6;
+
+  /* shape */
+  --honu-radius-sm: 10px;
+  --honu-radius-md: 12px;
+  --honu-radius-lg: 18px;
+  --honu-radius-xl: 22px;
+  --honu-shadow-hard: 4px 4px 0 #111111;
+  --honu-border: 2px solid #111111;
+
+  /* type */
+  --honu-font-sans: 'Archivo', system-ui, sans-serif;
+  --honu-font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}

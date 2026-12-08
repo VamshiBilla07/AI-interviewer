@@ -1,0 +1,21 @@
+{
+  "name": "honu-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "voice": "bash ../worker/start.sh"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.900.0",
+    "@aws-sdk/s3-presigned-post": "^3.900.0",
+    "@napi-rs/canvas": "0.1.100",
+    "mammoth": "^1.10.0",
+    "pdfjs-dist": "^6.2.108",
+    "word-extractor": "^1.0.4"
+  }
+}

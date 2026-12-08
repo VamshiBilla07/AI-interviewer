@@ -140,8 +140,11 @@ export async function roast(env, text) {
     'Return {"score":integer 0–10,"verdicts":{"mild":string,"spicy":string,"scorched":string},"burns":[{"section":string,"line":integer,"burns":{"mild":string,"spicy":string,"scorched":string},"fix":string}]}. Roast the resume writing, never the person or their identity. Give 1–5 distinct, actionable critiques with a score from 0 to 10. For each critique, set line to the number of the supplied resume excerpt it discusses. Give a short verdict and a variant of each critique for all three tones. Avoid claims about visual layout.',
     { resume: lines.map((excerpt, index) => ({ line: index + 1, text: excerpt })) },
     value => {
-      if (!score(value?.score, 10) || !validTones(value.verdicts) || !Array.isArray(value.burns)) return false;
+      const rawScore = Number(value?.score);
+      if (!Number.isFinite(rawScore) || rawScore < 0 || rawScore > 10 || !validTones(value?.verdicts) || !Array.isArray(value?.burns)) return false;
+      value.score = Math.round(rawScore);
       const validBurns = value.burns
+        .map(item => ({ ...item, line: Number(item?.line) }))
         .filter(item => string(item?.section) && Number.isInteger(item.line) &&
           item.line >= 1 && item.line <= lines.length && validTones(item.burns) && string(item.fix))
         .slice(0, 5);
@@ -164,7 +167,7 @@ export function improve(env, text) {
     'Return {"suggestions":[{"section":string,"before":string,"after":string,"why":string}]}. For section, use one of these labels: Summary, Experience, Projects, Skills, Education, Certifications, Formatting, Other. Give up to six concise, non-overlapping rewrites. For before, copy the shortest useful unique phrase of 4 to 12 consecutive words exactly from the resume; do not include line breaks. Keep after under 70 words and why under 30 words. Never invent metrics, credentials, skills, or outcomes. Keep factual meaning; suggest where verified specifics would help in why.',
     { resume: text },
     value => {
-      if (!Array.isArray(value?.suggestions) || value.suggestions.length > 12) return false;
+      if (!Array.isArray(value?.suggestions)) return false;
       const accepted = [];
       for (const item of value.suggestions) {
         const source = exactExcerpt(text, item?.before);

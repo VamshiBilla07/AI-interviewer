@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://ai-interviewer-resume.vercel.app/sitemap.xml

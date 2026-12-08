@@ -86,9 +86,9 @@ function parseJsonObject(raw) {
 
 const freeFallbacks = [
   'google/gemma-4-26b-a4b-it:free',
-  'nvidia/nemotron-3-ultra-550b-a55b:free',
   'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
-  'openrouter/free',
+  'nvidia/nemotron-3.5-super-vl:free',
+  'particle-ai/particle-1:free',
 ];
 
 async function complete(env, task, input, validate, model = env.OPENROUTER_MODEL || defaultModel, format, maxTokens = 4_500) {
@@ -98,7 +98,11 @@ async function complete(env, task, input, validate, model = env.OPENROUTER_MODEL
     { role: 'user', content: JSON.stringify(input) },
   ];
   const isFree = model === 'openrouter/free' || model.endsWith(':free');
-  const candidates = isFree ? [...new Set([model, ...freeFallbacks])] : [model, model, model];
+  const candidates = model === 'openrouter/free'
+    ? freeFallbacks
+    : isFree
+      ? [...new Set([model, ...freeFallbacks])]
+      : [model, model, model];
   const request = format
     ? { response_format: format, provider: { require_parameters: true } }
     : isFree
@@ -112,7 +116,7 @@ async function complete(env, task, input, validate, model = env.OPENROUTER_MODEL
       response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + env.OPENROUTER_API_KEY, 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(25_000),
+        signal: AbortSignal.timeout(isFree ? 18_000 : 25_000),
         body: JSON.stringify({
           model: activeModel, max_tokens: maxTokens, ...request,
           messages: attempt ? [...messages, {

@@ -56,7 +56,13 @@ const roastFormat = {
     }),
   },
 };
-const validTones = value => tones.every(tone => string(value?.[tone]));
+const normalizeTones = value => {
+  if (string(value)) return { mild: value.trim(), spicy: value.trim(), scorched: value.trim() };
+  if (!value || typeof value !== 'object') return null;
+  const fallback = tones.map(t => value[t]).find(string);
+  if (!fallback) return null;
+  return Object.fromEntries(tones.map(t => [t, string(value[t]) ? value[t].trim() : fallback.trim()]));
+};
 
 function parseJsonObject(raw) {
   if (!string(raw)) return null;
@@ -153,12 +159,18 @@ export async function roast(env, text) {
     { resume: lines.map((excerpt, index) => ({ line: index + 1, text: excerpt })) },
     value => {
       const rawScore = Number(value?.score);
-      if (!Number.isFinite(rawScore) || rawScore < 0 || rawScore > 10 || !validTones(value?.verdicts) || !Array.isArray(value?.burns)) return false;
+      const verdicts = normalizeTones(value?.verdicts);
+      if (!Number.isFinite(rawScore) || rawScore < 0 || rawScore > 10 || !verdicts || !Array.isArray(value?.burns)) return false;
       value.score = Math.round(rawScore);
+      value.verdicts = verdicts;
       const validBurns = value.burns
-        .map(item => ({ ...item, line: Number(item?.line) }))
-        .filter(item => string(item?.section) && Number.isInteger(item.line) &&
-          item.line >= 1 && item.line <= lines.length && validTones(item.burns) && string(item.fix))
+        .map(item => {
+          const burns = normalizeTones(item?.burns);
+          const rawLine = Number(item?.line);
+          const line = Number.isFinite(rawLine) ? Math.min(Math.max(1, Math.round(rawLine)), lines.length) : 1;
+          return { ...item, line, burns };
+        })
+        .filter(item => string(item?.section) && item.burns && string(item.fix))
         .slice(0, 5);
       if (!validBurns.length) return false;
       value.burns = validBurns;
@@ -205,7 +217,8 @@ export function interviewPlan(env, text, options) {
       if (!Array.isArray(value?.questions)) return false;
       const seen = new Set();
       const valid = [];
-      for (const item of value.questions) {
+      for (const rawItem of value.questions) {
+        const item = typeof rawItem === 'string' ? { text: rawItem, quote: '' } : rawItem;
         if (!string(item?.text) || item.text.length > 400 || seen.has(item.text)) continue;
         seen.add(item.text);
         valid.push({
@@ -214,7 +227,7 @@ export function interviewPlan(env, text, options) {
         });
         if (valid.length >= options.count) break;
       }
-      if (valid.length < Math.min(3, options.count)) return false;
+      if (!valid.length) return false;
       value.questions = valid;
       return true;
     },

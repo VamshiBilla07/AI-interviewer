@@ -378,7 +378,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   }
   const server = await createApp();
   const port = Number(process.env.PORT || 8787);
-  const host = process.env.HOST || '127.0.0.1';
+  const host = process.env.HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1');
   server.listen(port, host, () => console.log('Honu API at http://' + host + ':' + port));
 }
 

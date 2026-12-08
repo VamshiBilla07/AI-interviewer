@@ -1,0 +1,7 @@
+# Replace yourdomain.com with your actual domain (or set HONU_DOMAIN env var).
+{$HONU_DOMAIN:localhost} {
+	encode gzip
+	reverse_proxy 127.0.0.1:8787 {
+		header_up X-Real-IP {remote_host}
+	}
+}

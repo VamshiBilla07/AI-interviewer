@@ -147,7 +147,6 @@ class LandingScreen extends React.Component {
           <p>Upload your resume for writing feedback, suggested edits, or a voice practice interview.</p>
           <div className="landing-cta-row">
             <a href="#/prep" className="landing-prep-cta">Open interview prep studio →</a>
-            <a href="/honu.apk" download="honu.apk" className="landing-apk-cta">Download Android App (.apk) ↓</a>
           </div>
           </div>
 

@@ -145,7 +145,10 @@ class LandingScreen extends React.Component {
           <div className="landing-intro">
           <h1 className="landing-headline" style={{ margin: '0', fontWeight: 800, fontSize: 'clamp(40px, 5.4vw, 78px)', letterSpacing: '-0.045em', lineHeight: 1, textAlign: 'center', color: '#111111' }}>what’s your story?</h1>
           <p>Upload your resume for writing feedback, suggested edits, or a voice practice interview.</p>
-          <a href="#/prep" className="landing-prep-cta" style={{ marginTop: '20px' }}>Open interview prep studio →</a>
+          <div className="landing-cta-row">
+            <a href="#/prep" className="landing-prep-cta">Open interview prep studio →</a>
+            <a href="/honu.apk" download="honu.apk" className="landing-apk-cta">Download Android App (.apk) ↓</a>
+          </div>
           </div>
 
           <div className="landing-upload" style={{ width: '100%', maxWidth: '660px', boxSizing: 'border-box', padding: '14px', borderRadius: '22px', border: '2px solid #111111', background: '#FFFFFF', boxShadow: '4px 4px 0 #111111' }}>

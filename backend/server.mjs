@@ -19,6 +19,7 @@ const staticTypes = {
   '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8',
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.svg': 'image/svg+xml', '.png': 'image/png',
   '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8', '.apk': 'application/vnd.android.package-archive',
 };
 const voiceLengths = new Map([[15, 5], [30, 8], [45, 12]]);
 const styles = new Set(['friendly', 'realistic', 'tough']);

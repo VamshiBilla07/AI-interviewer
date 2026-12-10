@@ -58,7 +58,15 @@
 .landing-submit { min-height: 48px; padding: 0 18px; border: 0; border-radius: 12px; background: #111; color: #fff; font: inherit; cursor: pointer; }
 .landing-submit:disabled { background: #edede7; color: #626259; }
 .honu-history .honu-actions + p, .honu-history > p:last-child:not(:first-child) { margin-top: 14px; }
-.landing-prep-cta {
+.landing-cta-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+.landing-prep-cta, .landing-apk-cta {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -66,18 +74,27 @@
   padding: 0 20px;
   border: 2px solid #111111;
   border-radius: 12px;
-  background: #FFD23F;
   color: #111111;
   font: 700 16px 'Archivo', system-ui, sans-serif;
   text-decoration: none;
   box-shadow: 4px 4px 0 #111111;
   transition: transform 0.1s ease, background 0.12s ease;
 }
+.landing-prep-cta {
+  background: #FFD23F;
+}
 .landing-prep-cta:hover {
   background: #FFE27A;
   transform: translate(-1px, -1px);
 }
-.landing-prep-cta:active {
+.landing-apk-cta {
+  background: #FFFFFF;
+}
+.landing-apk-cta:hover {
+  background: #EDEDE7;
+  transform: translate(-1px, -1px);
+}
+.landing-prep-cta:active, .landing-apk-cta:active {
   transform: translate(2px, 2px);
   box-shadow: 2px 2px 0 #111111;
 }

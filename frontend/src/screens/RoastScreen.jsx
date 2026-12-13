@@ -41,9 +41,9 @@ class RoastScreen extends React.Component {
     return {
       clusters: this.clusters,
       levels: ['Mild', 'Spicy', 'Scorched'].map((label, i) => ({ label, on: sp === i, bg: sp === i ? '#FF4A1C' : '#EDEDE7', ink: sp === i ? '#111111' : '#111111', pick: () => this.setState({ spice: i, copyStatus: '' }) })),
-      meter: Array.from({ length: 10 }, (_, i) => ({ bg: i < burnN ? (i > 6 ? '#B8300F' : '#FF4A1C') : 'rgba(14,14,12,0.15)' })),
+      meter: Array.from({ length: 10 }, (_, i) => ({ bg: i < burnN ? (burnN >= 7 ? '#111111' : burnN >= 5 ? '#2B4CFF' : '#FF4A1C') : 'rgba(14,14,12,0.15)' })),
       burnText: burnN + '/10',
-      burnLabel: 'Burn level ' + burnN + ' out of 10',
+      burnLabel: 'Resume score ' + burnN + ' out of 10',
       verdict: verdicts[sp],
       burns: burns.map((b) => ({ section: b.section, quote: b.quote, burn: b.burns[sp], fix: b.fix, heat: 'BURN ' + (sp + 1) + '/3' }))
     };
@@ -96,7 +96,7 @@ class RoastScreen extends React.Component {
           <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: '16px' }}>
             <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '24px', alignItems: 'center', flexWrap: 'wrap', padding: '28px', borderRadius: '22px', background: '#FFD23F', color: '#111111', border: '2px solid #111111', boxShadow: '4px 4px 0 #111111' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 'none' }}>
-                <span style={{ font: '700 12px \'JetBrains Mono\', monospace', letterSpacing: '0.1em', color: '#6B5200' }}>BURN METER</span>
+                <span style={{ font: '700 12px \'JetBrains Mono\', monospace', letterSpacing: '0.1em', color: '#6B5200' }}>RESUME SCORE</span>
                 <div aria-label={v.burnLabel} role="img" style={{ display: 'flex', gap: '4px' }}>
                   {(v.meter || []).map((m, i4) => (<React.Fragment key={i4}>
                     <span style={{ width: '18px', height: '30px', borderRadius: '3px', background: m.bg }}></span>

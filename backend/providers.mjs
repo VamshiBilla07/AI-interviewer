@@ -85,10 +85,10 @@ function parseJsonObject(raw) {
 }
 
 const freeFallbacks = [
+  'nvidia/nemotron-3.5-lightning:free',
   'google/gemma-4-26b-a4b-it:free',
   'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
   'nvidia/nemotron-3.5-super-vl:free',
-  'particle-ai/particle-1:free',
 ];
 
 async function complete(env, task, input, validate, model = env.OPENROUTER_MODEL || defaultModel, format, maxTokens = 4_500) {
@@ -159,7 +159,7 @@ export async function roast(env, text) {
     return chunks.map(chunk => chunk.trim()).filter(Boolean);
   });
   const result = await complete(env,
-    'Return {"score":integer 0–10,"verdicts":{"mild":string,"spicy":string,"scorched":string},"burns":[{"section":string,"line":integer,"burns":{"mild":string,"spicy":string,"scorched":string},"fix":string}]}. Roast the resume writing, never the person or their identity. Give 1–5 distinct, actionable critiques. Set score to an honest resume WRITING QUALITY score from 0 to 10 (where 10 = exceptional, 0 = empty/broken; do NOT default to 4, evaluate the actual evidence): 9-10 = quantified impact across most bullets, strong ownership, crisp writing; 7-8 = strong, well-structured resume with real projects/experience, concrete skills, and only minor polish needed; 5-6 = solid baseline but several vague bullets or missing metrics; 3-4 = mostly generic duties with few concrete outcomes or clear gaps; 0-2 = minimal or severely flawed content. For each critique, set line to the number of the supplied resume excerpt it discusses. Give a short verdict and a variant of each critique for all three tones. Avoid claims about visual layout.',
+    'Return {"score":integer 1–10,"verdicts":{"mild":string,"spicy":string,"scorched":string},"burns":[{"section":string,"line":integer,"burns":{"mild":string,"spicy":string,"scorched":string},"fix":string}]}. Roast the resume writing, never the person or their identity. Give 1–5 distinct, actionable critiques with a fair, honest overall resume quality score from 1 to 10 (10 = best, 7–8 = solid resume with good experience/projects needing minor polish, 5–6 = decent baseline needing stronger metrics and sharper phrasing, 1–4 = major gaps or missing substance). For each critique, set line to the number of the supplied resume excerpt it discusses. Give a short verdict and a variant of each critique for all three tones. Avoid claims about visual layout.',
     { resume: lines.map((excerpt, index) => ({ line: index + 1, text: excerpt })) },
     value => {
       const rawScore = Number(value?.score);

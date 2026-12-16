@@ -115,6 +115,7 @@ export function createBilling(env, path = env.HONU_BILLING_DB || defaultPath) {
   async function createYoupiSession(orderId, plan, returnUrl) {
     const headers = {
       'Content-Type': 'application/json',
+      'X-Merchant-Key': youpiKey,
       Authorization: 'Bearer ' + youpiKey,
       'Idempotency-Key': orderId,
     };
@@ -127,6 +128,7 @@ export function createBilling(env, path = env.HONU_BILLING_DB || defaultPath) {
         orderId,
         amount: (plan.amount / 100).toFixed(2),
         currency: 'INR',
+        method: env.YOUPI_PAYMENT_METHOD || 'MANUAL_UPI',
         description: `Honu ${plan.credits} Interview Credit${plan.credits === 1 ? '' : 's'}`,
         returnUrl,
         metadata: { planId: plan.id, credits: plan.credits, upiId },
@@ -137,7 +139,7 @@ export function createBilling(env, path = env.HONU_BILLING_DB || defaultPath) {
   }
 
   async function fetchYoupiStatus(paymentId) {
-    const headers = { Authorization: 'Bearer ' + youpiKey };
+    const headers = { 'X-Merchant-Key': youpiKey, Authorization: 'Bearer ' + youpiKey };
     if (youpiMerchantId) headers['X-Merchant-Id'] = youpiMerchantId;
     const response = await fetch(youpiUrl + '/api/v1/payments/' + encodeURIComponent(paymentId), {
       signal: AbortSignal.timeout(8_000),

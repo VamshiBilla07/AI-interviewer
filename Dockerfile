@@ -77,15 +77,10 @@ COPY --from=builder --chown=youpi:youpi /app ./
 
 # Setup data persistence directory for native SQLite
 RUN mkdir -p /app/data && chown -R youpi:youpi /app/data
-VOLUME ["/app/data"]
 
-# Expose all 7 services
-EXPOSE 5000 6001 6002 6003 6100 7000 8090
+# Expose default port
+EXPOSE 8080
 
 USER youpi
 
-# Native healthcheck pinging core payment api
-HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:6100/health || exit 1
-
-CMD ["node", "scripts/start.js"]
+CMD ["node", "scripts/start-single-port.js"]

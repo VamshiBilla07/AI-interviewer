@@ -13,15 +13,22 @@ const walletCookie = 'honu_wallet';
 const reserveFor = 5 * 60_000;
 const defaultPath = fileURLToPath(new URL('../.data/credits.sqlite', import.meta.url));
 const defaultUpiId = 'vamshibilla93-1@okhdfcbank';
+const successStatuses = new Set(['SUCCESS', 'OBSERVED_SUCCESS', 'RECONCILED']);
 
 function verifyYoupiSignature(bytes, headers, secret) {
-  const sigHeader = headers['x-youpi-signature'] || headers['x-webhook-signature'] || '';
+  const sigHeader =
+    headers['x-gateway-signature-v2'] ||
+    headers['x-gateway-signature'] ||
+    headers['x-youpi-signature'] ||
+    headers['x-webhook-signature'] ||
+    '';
   if (typeof sigHeader !== 'string' || !sigHeader.trim()) return false;
   const rawSig = sigHeader.trim().replace(/^sha256=/i, '');
-  const timestamp = headers['x-youpi-timestamp'] || headers['x-webhook-timestamp'];
+  const timestamp = headers['x-gateway-timestamp'] || headers['x-youpi-timestamp'] || headers['x-webhook-timestamp'];
   const payloads = [bytes.toString('utf8')];
   if (typeof timestamp === 'string' && /^\d+$/.test(timestamp)) {
-    if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
+    const tsMs = timestamp.length > 12 ? Number(timestamp) : Number(timestamp) * 1000;
+    if (Math.abs(Date.now() - tsMs) > 3_600_000) return false;
     payloads.unshift(timestamp + '.' + bytes.toString('utf8'));
   }
   return payloads.some(payload => {
@@ -184,7 +191,7 @@ export function createBilling(env, path = env.HONU_BILLING_DB || defaultPath) {
       if (!order) return false;
       const amountPaise = Number(payment?.amountPaise);
       const status = payment?.status || payment?.event;
-      if (status !== 'SUCCESS' || !Number.isFinite(amountPaise) || amountPaise !== order.amount) {
+      if (!successStatuses.has(status) || !Number.isFinite(amountPaise) || amountPaise !== order.amount) {
         throw new HttpError(409, 'YouPI-PG payment does not match the interview package.');
       }
       const ref = typeof payment?.utr === 'string' && payment.utr.trim() ? payment.utr.trim() : paymentId;
@@ -206,7 +213,7 @@ export function createBilling(env, path = env.HONU_BILLING_DB || defaultPath) {
     if (!id || !order || order.wallet !== id) throw new HttpError(404, 'This payment session is unavailable in this browser.');
     if (!order.payment && enabled) {
       const remote = await fetchYoupiStatus(order.id);
-      if (remote?.status === 'SUCCESS') grant(remote);
+      if (successStatuses.has(remote?.status)) grant(remote);
     }
     const updated = lookupOrder.get(order.id);
     return { credits: credits(id), pending: !updated?.payment };
@@ -218,7 +225,7 @@ export function createBilling(env, path = env.HONU_BILLING_DB || defaultPath) {
     if (!verifyYoupiSignature(bytes, headers, youpiSecret)) throw new HttpError(400, 'Invalid YouPI-PG webhook signature.');
     let event;
     try { event = JSON.parse(bytes); } catch { throw new HttpError(400, 'Invalid webhook payload.'); }
-    if (event?.event === 'SUCCESS' || event?.status === 'SUCCESS') {
+    if (successStatuses.has(event?.event) || successStatuses.has(event?.status)) {
       grant(event);
     }
   }

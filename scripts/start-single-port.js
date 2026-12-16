@@ -20,6 +20,14 @@ process.env.BASE_ADMIN_URL ||= `${publicOrigin}/admin`;
 process.env.YOUPI_BIND_HOST ||= '0.0.0.0';
 process.env.USE_SQLITE_FALLBACK ||= 'true';
 
+const allowedOrigins = (process.env.YOUPI_ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+if (!allowedOrigins.includes(publicOrigin)) allowedOrigins.push(publicOrigin);
+process.env.YOUPI_ALLOWED_ORIGINS = allowedOrigins.join(',');
+
+const allowedReturnOrigins = (process.env.YOUPI_ALLOWED_RETURN_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+if (!allowedReturnOrigins.includes(publicOrigin)) allowedReturnOrigins.push(publicOrigin);
+process.env.YOUPI_ALLOWED_RETURN_ORIGINS = allowedReturnOrigins.join(',');
+
 // Initialize SQLite schema & configure merchant from env if provided
 const db = getDatabase();
 runMigrations(db);

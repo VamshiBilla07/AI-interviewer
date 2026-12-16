@@ -1,4 +1,4 @@
-﻿import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+﻿import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,28 +6,42 @@ import { DatabaseSync } from 'node:sqlite';
 import { HttpError } from './resume.mjs';
 
 const plans = [
-  { id: 'single', credits: 1, amount: 4_900, productEnv: 'DODO_PRODUCT_SINGLE' },
-  { id: 'bundle', credits: 20, amount: 49_900, productEnv: 'DODO_PRODUCT_BUNDLE' },
+  { id: 'single', credits: 1, amount: 4_900 },
+  { id: 'bundle', credits: 20, amount: 49_900 },
 ];
 const walletCookie = 'honu_wallet';
 const reserveFor = 5 * 60_000;
 const defaultPath = fileURLToPath(new URL('../.data/credits.sqlite', import.meta.url));
+const defaultUpiId = 'vamshibilla93-1@okhdfcbank';
 
-function verifyWebhook(bytes, headers, secret) {
-  const id = headers['webhook-id'];
-  const timestamp = headers['webhook-timestamp'];
-  const signatures = headers['webhook-signature'];
-  if (typeof id !== 'string' || typeof timestamp !== 'string' || typeof signatures !== 'string' || !/^\d+$/.test(timestamp)) return false;
-  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
-  const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
-  if (!key.length) return false;
-  const expected = createHmac('sha256', key).update(id + '.' + timestamp + '.' + bytes.toString('utf8')).digest();
-  return signatures.split(/\s+/).some(part => {
-    const [version, value] = part.split(',', 2);
-    if (version !== 'v1' || !value) return false;
-    const actual = Buffer.from(value, 'base64');
-    return actual.length === expected.length && timingSafeEqual(expected, actual);
+function verifyYoupiSignature(bytes, headers, secret) {
+  const sigHeader = headers['x-youpi-signature'] || headers['x-webhook-signature'] || '';
+  if (typeof sigHeader !== 'string' || !sigHeader.trim()) return false;
+  const rawSig = sigHeader.trim().replace(/^sha256=/i, '');
+  const timestamp = headers['x-youpi-timestamp'] || headers['x-webhook-timestamp'];
+  const payloads = [bytes.toString('utf8')];
+  if (typeof timestamp === 'string' && /^\d+$/.test(timestamp)) {
+    if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
+    payloads.unshift(timestamp + '.' + bytes.toString('utf8'));
+  }
+  return payloads.some(payload => {
+    const expectedHex = createHmac('sha256', secret).update(payload).digest('hex');
+    const a = Buffer.from(rawSig.toLowerCase(), 'utf8');
+    const b = Buffer.from(expectedHex, 'utf8');
+    return a.length === b.length && timingSafeEqual(a, b);
   });
+}
+
+function buildUpiUri(upiId, amountPaise, orderId, credits) {
+  const params = new URLSearchParams({
+    pa: upiId,
+    pn: 'Honu',
+    am: (amountPaise / 100).toFixed(2),
+    cu: 'INR',
+    tr: orderId,
+    tn: `Honu ${credits} Interview Credit${credits === 1 ? '' : 's'}`,
+  });
+  return 'upi://pay?' + params.toString();
 }
 
 export function createBilling(env, path = env.HONU_BILLING_DB || defaultPath) {
@@ -57,10 +71,15 @@ export function createBilling(env, path = env.HONU_BILLING_DB || defaultPath) {
     CREATE INDEX IF NOT EXISTS holds_wallet ON interview_holds(wallet, consumed, expires);
   `);
 
-  // Payments are paused for local checks; remove HONU_DISABLE_PAYMENTS only when ready to test checkout.
   const paymentsDisabled = env.HONU_DISABLE_PAYMENTS === 'true';
-  const enabled = !paymentsDisabled && Boolean(env.DODO_PAYMENTS_API_KEY && env.DODO_PAYMENTS_WEBHOOK_KEY && env.DODO_PRODUCT_SINGLE && env.DODO_PRODUCT_BUNDLE);
+  const youpiUrl = (env.YOUPI_API_URL || '').replace(/\/+$/, '');
+  const youpiKey = env.YOUPI_MERCHANT_API_KEY || '';
+  const youpiSecret = env.YOUPI_WEBHOOK_SECRET || '';
+  const youpiMerchantId = env.YOUPI_MERCHANT_ID || '';
+  const upiId = env.YOUPI_UPI_ID || defaultUpiId;
+  const enabled = !paymentsDisabled && Boolean(youpiUrl && youpiKey && youpiSecret);
   const freeInterviews = paymentsDisabled || env.HONU_FREE_INTERVIEWS === 'true';
+
   const lookupWallet = db.prepare('SELECT id FROM wallets WHERE id = ?');
   const insertWallet = db.prepare('INSERT INTO wallets (id) VALUES (?)');
   const lookupOrder = db.prepare('SELECT * FROM orders WHERE id = ?');
@@ -86,23 +105,46 @@ export function createBilling(env, path = env.HONU_BILLING_DB || defaultPath) {
   }
   function credits(id) { return id ? balance.get(id, Date.now(), id)?.available ?? 0 : 0; }
 
-  async function createDodoSession(productId, returnUrl) {
-    const environment = env.DODO_PAYMENTS_ENVIRONMENT === 'live_mode' ? 'live_mode' : 'test_mode';
-    const base = environment === 'live_mode' ? 'https://live.dodopayments.com' : 'https://test.dodopayments.com';
-    const response = await fetch(base + '/checkouts', {
-      method: 'POST', signal: AbortSignal.timeout(12_000),
-      headers: { Authorization: 'Bearer ' + env.DODO_PAYMENTS_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ product_cart: [{ product_id: productId, quantity: 1 }], return_url: returnUrl }),
-    }).catch(() => { throw new HttpError(502, 'Dodo Payments could not be reached. Try again.'); });
-    if (!response.ok) throw new HttpError(502, 'Dodo Payments could not create checkout. Check test credentials and product setup.');
+  async function createYoupiSession(orderId, plan, returnUrl) {
+    const headers = {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + youpiKey,
+      'Idempotency-Key': orderId,
+    };
+    if (youpiMerchantId) headers['X-Merchant-Id'] = youpiMerchantId;
+    const response = await fetch(youpiUrl + '/api/v1/payments', {
+      method: 'POST',
+      signal: AbortSignal.timeout(12_000),
+      headers,
+      body: JSON.stringify({
+        orderId,
+        amount: (plan.amount / 100).toFixed(2),
+        currency: 'INR',
+        description: `Honu ${plan.credits} Interview Credit${plan.credits === 1 ? '' : 's'}`,
+        returnUrl,
+        metadata: { planId: plan.id, credits: plan.credits, upiId },
+      }),
+    }).catch(() => { throw new HttpError(502, 'YouPI-PG could not be reached. Try again.'); });
+    if (!response.ok) throw new HttpError(502, 'YouPI-PG could not create checkout. Check gateway credentials.');
     return response.json();
+  }
+
+  async function fetchYoupiStatus(paymentId) {
+    const headers = { Authorization: 'Bearer ' + youpiKey };
+    if (youpiMerchantId) headers['X-Merchant-Id'] = youpiMerchantId;
+    const response = await fetch(youpiUrl + '/api/v1/payments/' + encodeURIComponent(paymentId), {
+      signal: AbortSignal.timeout(8_000),
+      headers,
+    }).catch(() => null);
+    if (!response?.ok) return null;
+    return response.json().catch(() => null);
   }
 
   async function createOrder(req, res, planId) {
     if (freeInterviews) throw new HttpError(409, 'Interviews are free while test mode is enabled.');
     const plan = plans.find(item => item.id === planId);
     if (!plan) throw new HttpError(400, 'Choose a valid interview package.');
-    if (!enabled) throw new HttpError(503, 'Dodo Payments checkout is not configured.');
+    if (!enabled) throw new HttpError(503, 'YouPI-PG checkout is not configured.');
     let walletId = wallet(req);
     if (!walletId) {
       walletId = randomBytes(32).toString('base64url');
@@ -119,52 +161,65 @@ export function createBilling(env, path = env.HONU_BILLING_DB || defaultPath) {
       returnUrl = parsed.toString();
     } catch { throw new HttpError(500, 'Set HONU_PUBLIC_URL to the HTTPS app address (or use localhost in development).'); }
 
-    const checkout = await createDodoSession(env[plan.productEnv], returnUrl);
-    if (typeof checkout.session_id !== 'string' || typeof checkout.checkout_url !== 'string' || !checkout.checkout_url.startsWith('https://')) {
-      throw new HttpError(502, 'Dodo Payments returned an invalid checkout session.');
+    const orderId = 'HONU-' + randomUUID().slice(0, 12).toUpperCase();
+    const checkout = await createYoupiSession(orderId, plan, returnUrl);
+    if (typeof checkout.paymentId !== 'string' || typeof checkout.checkoutUrl !== 'string' || !/^https?:\/\//.test(checkout.checkoutUrl)) {
+      throw new HttpError(502, 'YouPI-PG returned an invalid checkout session.');
     }
-    insertOrder.run(checkout.session_id, walletId, plan.amount, plan.credits);
-    return { sessionId: checkout.session_id, checkoutUrl: checkout.checkout_url, credits: plan.credits };
+    insertOrder.run(checkout.paymentId, walletId, plan.amount, plan.credits);
+    return {
+      sessionId: checkout.paymentId,
+      orderId,
+      checkoutUrl: checkout.checkoutUrl,
+      credits: plan.credits,
+      upiId,
+      upiUri: buildUpiUri(upiId, plan.amount, orderId, plan.credits),
+    };
   }
 
   function grant(payment) {
     return transaction(() => {
-      const sessionId = payment?.checkout_session_id;
-      const order = typeof sessionId === 'string' ? lookupOrder.get(sessionId) : null;
+      const paymentId = payment?.paymentId;
+      const order = typeof paymentId === 'string' ? lookupOrder.get(paymentId) : null;
       if (!order) return false;
-      const item = Array.isArray(payment.product_cart) ? payment.product_cart : [];
-      const plan = plans.find(candidate => candidate.credits === order.credits);
-      if (payment.status !== 'succeeded' || typeof payment.payment_id !== 'string' || !plan ||
-          item.length !== 1 || item[0].product_id !== env[plan.productEnv] || item[0].quantity !== 1) {
-        throw new HttpError(409, 'Dodo payment does not match the interview package.');
+      const amountPaise = Number(payment?.amountPaise);
+      const status = payment?.status || payment?.event;
+      if (status !== 'SUCCESS' || !Number.isFinite(amountPaise) || amountPaise !== order.amount) {
+        throw new HttpError(409, 'YouPI-PG payment does not match the interview package.');
       }
+      const ref = typeof payment?.utr === 'string' && payment.utr.trim() ? payment.utr.trim() : paymentId;
       if (order.payment) {
-        if (order.payment !== payment.payment_id) throw new HttpError(409, 'This checkout already has a recorded payment.');
+        if (order.payment !== ref && order.payment !== paymentId) throw new HttpError(409, 'This checkout already has a recorded payment.');
         return false;
       }
-      markPaid.run(payment.payment_id, order.id);
+      markPaid.run(ref, order.id);
       addCredits.run(order.credits, order.wallet);
       return true;
     });
   }
 
-  function verify(req, body) {
+  async function verify(req, body) {
     if (paymentsDisabled) throw new HttpError(503, 'Payments are disabled during local testing.');
     const sessionId = body?.sessionId;
     const id = wallet(req);
     const order = typeof sessionId === 'string' ? lookupOrder.get(sessionId) : null;
     if (!id || !order || order.wallet !== id) throw new HttpError(404, 'This payment session is unavailable in this browser.');
-    return { credits: credits(id), pending: !order.payment };
+    if (!order.payment && enabled) {
+      const remote = await fetchYoupiStatus(order.id);
+      if (remote?.status === 'SUCCESS') grant(remote);
+    }
+    const updated = lookupOrder.get(order.id);
+    return { credits: credits(id), pending: !updated?.payment };
   }
+
   function webhook(bytes, headers) {
     if (paymentsDisabled) throw new HttpError(503, 'Payments are disabled during local testing.');
-    if (!env.DODO_PAYMENTS_WEBHOOK_KEY) throw new HttpError(503, 'Dodo Payments webhook is not configured.');
-    if (!verifyWebhook(bytes, headers, env.DODO_PAYMENTS_WEBHOOK_KEY)) throw new HttpError(400, 'Invalid Dodo Payments webhook signature.');
+    if (!youpiSecret) throw new HttpError(503, 'YouPI-PG webhook is not configured.');
+    if (!verifyYoupiSignature(bytes, headers, youpiSecret)) throw new HttpError(400, 'Invalid YouPI-PG webhook signature.');
     let event;
     try { event = JSON.parse(bytes); } catch { throw new HttpError(400, 'Invalid webhook payload.'); }
-    if (event?.type === 'payment.succeeded') {
-      if (!event.data || typeof event.data !== 'object') throw new HttpError(400, 'Invalid succeeded payment.');
-      grant(event.data);
+    if (event?.event === 'SUCCESS' || event?.status === 'SUCCESS') {
+      grant(event);
     }
   }
 
@@ -175,7 +230,7 @@ export function createBilling(env, path = env.HONU_BILLING_DB || defaultPath) {
       if (!id || lookupOrder.get(sessionId)?.wallet !== id) throw new HttpError(409, 'Allow cookies for Honu, then reopen checkout so your credits reach this browser.');
       return { ok: true };
     },
-    status: req => ({ credits: credits(wallet(req)), plans: plans.map(({ productEnv, ...plan }) => plan), checkoutEnabled: enabled && !freeInterviews, freeInterviews }),
+    status: req => ({ credits: credits(wallet(req)), plans, upiId, checkoutEnabled: enabled && !freeInterviews, freeInterviews }),
     reserve(id, interviewId) {
       if (freeInterviews) return;
       transaction(() => { if (credits(id) < 1) throw new HttpError(402, 'Buy or use an available interview credit to start.'); holdCredit.run(interviewId, id, Date.now() + reserveFor); });
@@ -199,6 +254,3 @@ export function createBilling(env, path = env.HONU_BILLING_DB || defaultPath) {
     close: () => db.close(),
   };
 }
-
-
-

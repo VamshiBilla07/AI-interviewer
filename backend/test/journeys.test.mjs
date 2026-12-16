@@ -54,7 +54,14 @@ test('upload, roast, rewrite, and extract all three exported PDFs', async t => {
 });
 
 test('paid interview releases the first reservation and spends one credit on a saved answer', async t => {
-  const env = { DODO_PAYMENTS_API_KEY: 'fixture', DODO_PAYMENTS_WEBHOOK_KEY: 'whsec_' + Buffer.from('fixture-hook').toString('base64'), DODO_PRODUCT_SINGLE: 'pdt_single', DODO_PRODUCT_BUNDLE: 'pdt_bundle' };
+  const webhookSecret = 'youpi_whsec_setup';
+  const env = {
+    YOUPI_API_URL: 'https://pay.youpi.test',
+    YOUPI_MERCHANT_ID: '00000000-0000-0000-0000-000000000001',
+    YOUPI_MERCHANT_API_KEY: 'youpi_key_setup',
+    YOUPI_WEBHOOK_SECRET: webhookSecret,
+    YOUPI_UPI_ID: 'vamshibilla93-1@okhdfcbank',
+  };
   let session;
   const ai = {
     checkVoice() {}, async closeVoice() {},
@@ -66,7 +73,7 @@ test('paid interview releases the first reservation and spends one credit on a s
       return {};
     },
   };
-  t.mock.method(globalThis, 'fetch', async () => Response.json({ session_id: 'sess_setup', checkout_url: 'https://checkout.dodopayments.com/session/test' }));
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ paymentId: 'youpi_pay_setup', checkoutUrl: 'https://pay.youpi.test/checkout/youpi_pay_setup' }, { status: 201 }));
   const server = await createApp({ env, ai, billingDb: ':memory:', extract: async () => resume });
   t.after(() => server.emit('close'));
   const worker = data => request(server, 'POST', '/api/interviews/' + session.id + '/worker', data, {
@@ -74,15 +81,12 @@ test('paid interview releases the first reservation and spends one credit on a s
   });
   const order = await request(server, 'POST', '/api/billing/orders', { plan: 'single' });
   const browser = { cookie: order.headers['Set-Cookie'].split(';')[0] };
-  const payment = { checkout_session_id: order.body.sessionId, payment_id: 'pay_setup', status: 'succeeded', product_cart: [{ product_id: 'pdt_single', quantity: 1 }] };
-  const event = { type: 'payment.succeeded', data: payment };
+  const event = { event: 'SUCCESS', paymentId: order.body.sessionId, orderId: order.body.orderId, amountPaise: 4900, utr: '123456789012' };
   const bytes = Buffer.from(JSON.stringify(event));
-  const webhookId = 'evt_setup';
   const timestamp = String(Math.floor(Date.now() / 1000));
-  const key = Buffer.from(env.DODO_PAYMENTS_WEBHOOK_KEY.slice('whsec_'.length), 'base64');
-  const signature = createHmac('sha256', key).update(webhookId + '.' + timestamp + '.' + bytes.toString()).digest('base64');
+  const signature = createHmac('sha256', webhookSecret).update(timestamp + '.' + bytes.toString()).digest('hex');
   assert.equal((await request(server, 'POST', '/api/billing/webhook', bytes, {
-    'webhook-id': webhookId, 'webhook-timestamp': timestamp, 'webhook-signature': 'v1,' + signature,
+    'x-youpi-timestamp': timestamp, 'x-youpi-signature': 'sha256=' + signature,
   })).status, 200);
   const upload = await request(server, 'POST', '/api/uploads', { name: 'Example.pdf', size: 1 });
   await request(server, 'PUT', upload.body.url, Buffer.from('x'));
@@ -147,28 +151,39 @@ test('interview role, readiness, reconnect, saved answers and retryable feedback
   assert.equal(feedbackCalls, 2);
 });
 
-test('Dodo payments grant credits once; abandoned calls release holds', async t => {
-  const webhookKey = 'whsec_' + Buffer.from('fixture-hook').toString('base64');
-  const env = { DODO_PAYMENTS_API_KEY: 'fixture', DODO_PAYMENTS_WEBHOOK_KEY: webhookKey, DODO_PRODUCT_SINGLE: 'pdt_single', DODO_PRODUCT_BUNDLE: 'pdt_bundle' };
+test('YouPI-PG payments grant credits once; abandoned calls release holds', async t => {
+  const webhookSecret = 'youpi_whsec_fixture';
+  const env = {
+    YOUPI_API_URL: 'https://pay.youpi.test',
+    YOUPI_MERCHANT_ID: '00000000-0000-0000-0000-000000000001',
+    YOUPI_MERCHANT_API_KEY: 'youpi_key_fixture',
+    YOUPI_WEBHOOK_SECRET: webhookSecret,
+    YOUPI_UPI_ID: 'vamshibilla93-1@okhdfcbank',
+  };
   const billing = createBilling(env, ':memory:');
   t.after(() => billing.close());
   const req = { headers: {}, socket: {} };
-  t.mock.method(globalThis, 'fetch', async () => Response.json({ session_id: 'sess_test', checkout_url: 'https://checkout.dodopayments.com/session/test' }));
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (String(url).endsWith('/api/v1/payments')) {
+      return Response.json({ paymentId: 'youpi_pay_test', checkoutUrl: 'https://pay.youpi.test/checkout/youpi_pay_test' }, { status: 201 });
+    }
+    return Response.json({ paymentId: 'youpi_pay_test', status: 'INITIATED', amountPaise: 4900 });
+  });
   const res = { setHeader(_name, cookie) { req.headers.cookie = cookie.split(';')[0]; } };
+  assert.equal(billing.status(req).upiId, 'vamshibilla93-1@okhdfcbank');
   assert.deepEqual(billing.status(req).plans.map(p => [p.credits, p.amount]), [[1, 4900], [20, 49900]]);
   const order = await billing.createOrder(req, res, 'single');
+  assert.equal(order.upiId, 'vamshibilla93-1@okhdfcbank');
+  assert.ok(order.upiUri.startsWith('upi://pay?pa=vamshibilla93-1%40okhdfcbank'));
   assert.throws(() => billing.confirmBrowser({ headers: {} }, order.sessionId), { status: 409 });
   assert.deepEqual(billing.confirmBrowser(req, order.sessionId), { ok: true });
-  assert.equal(billing.verify(req, { sessionId: order.sessionId }).pending, true);
-  const payment = { checkout_session_id: order.sessionId, payment_id: 'pay_test', status: 'succeeded', product_cart: [{ product_id: 'pdt_single', quantity: 1 }] };
-  const bytes = Buffer.from(JSON.stringify({ type: 'payment.succeeded', data: payment }));
-  const webhookId = 'evt_test';
+  assert.equal((await billing.verify(req, { sessionId: order.sessionId })).pending, true);
+  const bytes = Buffer.from(JSON.stringify({ event: 'SUCCESS', paymentId: order.sessionId, orderId: order.orderId, amountPaise: 4900, utr: '123456789012' }));
   const timestamp = String(Math.floor(Date.now() / 1000));
-  const key = Buffer.from(webhookKey.slice('whsec_'.length), 'base64');
-  const signature = createHmac('sha256', key).update(webhookId + '.' + timestamp + '.' + bytes.toString()).digest('base64');
-  const headers = { 'webhook-id': webhookId, 'webhook-timestamp': timestamp, 'webhook-signature': 'v1,' + signature };
+  const signature = createHmac('sha256', webhookSecret).update(timestamp + '.' + bytes.toString()).digest('hex');
+  const headers = { 'x-youpi-timestamp': timestamp, 'x-youpi-signature': 'sha256=' + signature };
   for (let i = 0; i < 2; i++) billing.webhook(bytes, headers);
-  assert.equal(billing.verify(req, { sessionId: order.sessionId }).credits, 1);
+  assert.equal((await billing.verify(req, { sessionId: order.sessionId })).credits, 1);
   const wallet = billing.wallet(req);
   billing.reserve(wallet, 'abandoned');
   billing.start('abandoned', 45);

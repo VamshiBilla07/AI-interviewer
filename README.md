@@ -36,9 +36,9 @@ Open the URL printed by Vite. The frontend also builds with `npm --prefix fronte
 
 ## Interview payments
 
-Dodo Payments hosts checkout. Create two one-time INR products in the Dodo dashboard: one interview for ₹49 and 20 interviews for ₹499. Put their product IDs in `DODO_PRODUCT_SINGLE` and `DODO_PRODUCT_BUNDLE`. Keep the product prices in Dodo in sync with those displayed amounts.
+YouPI-PG (`https://github.com/youpi-pg/YouPI-PG`) hosts UPI checkout for one interview (₹49 / 4900 paise) and 20 interviews (₹499 / 49900 paise).
 
-Set `DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`, and `DODO_PAYMENTS_ENVIRONMENT=test_mode`. During local development, use Dodo test-mode credentials. Configure a webhook endpoint at `/api/billing/webhook` and subscribe to `payment.succeeded`. The local server verifies the signed raw webhook and grants credits once. For local payment tests, forward Dodo test webhooks to the server using the Dodo CLI or a public HTTPS tunnel.
+Set `YOUPI_API_URL`, `YOUPI_MERCHANT_ID`, `YOUPI_MERCHANT_API_KEY`, `YOUPI_WEBHOOK_SECRET`, and `YOUPI_UPI_ID` (configured to `vamshibilla93-1@okhdfcbank`). Configure your YouPI-PG merchant webhook URL to `/api/billing/webhook`. The local server verifies the HMAC-SHA256 webhook signature (`x-youpi-signature` / `x-youpi-timestamp`) and grants credits once per UTR/payment ID, and also polls `GET /api/v1/payments/{id}` during return verification.
 
 The local interview-credit ledger is stored in `.data/credits.sqlite`. Keep this file on persistent storage in deployments. `HONU_BILLING_DB` can override its path. Credits are linked to an HTTP-only browser cookie. Setup reserves one credit; the first saved answer consumes it. Ending before saving an answer releases the reservation.
 ## DigitalOcean Spaces
@@ -64,5 +64,5 @@ Serve the build and API on the same HTTPS origin. Run the API with persistent st
 
 On the release host, verify a synthetic resume upload and PDF download, then use headphones and an actual microphone for a complete interview. Check a mid-answer pause, a short finished answer, manual Finish answer, mute/unmute, a brief network interruption, and feedback after refresh. Open the print preview and check that it includes the answer transcript.
 
-For checkout, use Dodo test-mode products and credentials with free interviews disabled. Verify a succeeded payment grants credits once, including after webhook redelivery. Start one interview and end before answering to verify the credit returns. Then save one answer and verify exactly one credit is spent. Use live credentials and disable free interviews on the paid host only after the Dodo account is approved.
+For checkout, configure YouPI-PG credentials with free interviews disabled (`HONU_DISABLE_PAYMENTS=false` / `HONU_FREE_INTERVIEWS=false`). Verify a succeeded payment grants credits once, including after webhook redelivery. Start one interview and end before answering to verify the credit returns. Then save one answer and verify exactly one credit is spent.
 

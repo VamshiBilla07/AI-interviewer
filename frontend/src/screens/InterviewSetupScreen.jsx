@@ -47,7 +47,7 @@ class InterviewSetupScreen extends React.Component {
   async buy(plan) {
     if (this.paying || this.starting || this.state.billing?.freeInterviews) return;
     this.paying = true;
-    this.setState({ paymentError: '', paymentStatus: this.pendingPayment ? 'Verifying paymentâ€¦' : 'Opening Dodo Paymentsâ€¦' });
+    this.setState({ paymentError: '', paymentStatus: this.pendingPayment ? 'Verifying payment…' : 'Opening YouPI UPI checkout…' });
     try {
       const receipt = this.pendingPayment || await interviewCheckout(plan);
       if (!receipt) return;
@@ -64,7 +64,7 @@ class InterviewSetupScreen extends React.Component {
         }
         if (attempt < 5) await new Promise(resolve => setTimeout(resolve, 1_500));
       }
-      if (this.mounted) this.setState({ paymentError: 'Dodo Payments is still confirming your payment. Check again shortly.' });
+      if (this.mounted) this.setState({ paymentError: 'YouPI-PG is still confirming your UPI payment. Check again shortly.' });
     } catch (error) {
       if ([400, 404, 409].includes(error.status)) {
         this.pendingPayment = null;

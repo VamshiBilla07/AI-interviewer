@@ -154,8 +154,8 @@ class InterviewSetupScreen extends React.Component {
 
   async begin(event) {
     event.preventDefault();
-    const { billing, mic } = this.state;
-    if (!mic || this.testingMic || this.starting || this.paying || !(billing?.freeInterviews || billing?.credits)) return;
+    const { mic } = this.state;
+    if (!mic || this.testingMic || this.starting || this.paying) return;
     this.starting = true;
     this.setState({ busy: true, error: '' });
     const { len, style, cam, deviceId } = this.state;

@@ -44,7 +44,10 @@ class InterviewSetupScreen extends React.Component {
     }
   }
 
-  async buy(plan) {
+  async buy(_plan) {
+    // Payment gateway checkout disabled — interviews run in free mode.
+    return;
+    /*
     if (this.paying || this.starting || this.state.billing?.freeInterviews) return;
     this.paying = true;
     this.setState({ paymentError: '', paymentStatus: this.pendingPayment ? 'Verifying payment…' : 'Opening YouPI UPI checkout…' });
@@ -52,13 +55,13 @@ class InterviewSetupScreen extends React.Component {
       const receipt = this.pendingPayment || await interviewCheckout(plan);
       if (!receipt) return;
       this.pendingPayment = receipt;
-      try { sessionStorage.setItem(pendingPaymentKey, JSON.stringify(receipt)); } catch { /* Keep the receipt in memory. */ }
-      if (this.mounted) this.setState({ paymentStatus: 'Verifying paymentâ€¦' });
+      try { sessionStorage.setItem(pendingPaymentKey, JSON.stringify(receipt)); } catch {}
+      if (this.mounted) this.setState({ paymentStatus: 'Verifying payment…' });
       for (let attempt = 0; attempt < 6; attempt += 1) {
         const result = await api('/billing/verify', receipt);
         if (!result.pending) {
           this.pendingPayment = null;
-          try { sessionStorage.removeItem(pendingPaymentKey); } catch { /* The balance is saved on the server. */ }
+          try { sessionStorage.removeItem(pendingPaymentKey); } catch {}
           await this.loadBilling();
           return;
         }
@@ -68,7 +71,7 @@ class InterviewSetupScreen extends React.Component {
     } catch (error) {
       if ([400, 404, 409].includes(error.status)) {
         this.pendingPayment = null;
-        try { sessionStorage.removeItem(pendingPaymentKey); } catch { /* The invalid receipt was cleared in memory. */ }
+        try { sessionStorage.removeItem(pendingPaymentKey); } catch {}
         if (this.mounted) await this.loadBilling();
       }
       if (this.mounted) this.setState({ paymentError: error.message });
@@ -76,6 +79,7 @@ class InterviewSetupScreen extends React.Component {
       this.paying = false;
       if (this.mounted) this.setState({ paymentStatus: '' });
     }
+    */
   }
 
   async allowMic(deviceId = '') {

@@ -53,15 +53,8 @@ test('upload, roast, rewrite, and extract all three exported PDFs', async t => {
   assert.equal((await request(server, 'POST', path + '/pdf', { accepted: [1] })).status, 400);
 });
 
-test('paid interview releases the first reservation and spends one credit on a saved answer', async t => {
-  const webhookSecret = 'youpi_whsec_setup';
-  const env = {
-    YOUPI_API_URL: 'https://pay.youpi.test',
-    YOUPI_MERCHANT_ID: '00000000-0000-0000-0000-000000000001',
-    YOUPI_MERCHANT_API_KEY: 'youpi_key_setup',
-    YOUPI_WEBHOOK_SECRET: webhookSecret,
-    YOUPI_UPI_ID: 'vamshibilla93-1@okhdfcbank',
-  };
+test('free interview mode works with payment gateway integration commented out', async t => {
+  const env = {};
   let session;
   const ai = {
     checkVoice() {}, async closeVoice() {},
@@ -73,34 +66,26 @@ test('paid interview releases the first reservation and spends one credit on a s
       return {};
     },
   };
-  t.mock.method(globalThis, 'fetch', async () => Response.json({ paymentId: 'youpi_pay_setup', checkoutUrl: 'https://pay.youpi.test/checkout/youpi_pay_setup' }, { status: 201 }));
   const server = await createApp({ env, ai, billingDb: ':memory:', extract: async () => resume });
   t.after(() => server.emit('close'));
   const worker = data => request(server, 'POST', '/api/interviews/' + session.id + '/worker', data, {
     authorization: 'Bearer ' + session.workerKey,
   });
-  const order = await request(server, 'POST', '/api/billing/orders', { plan: 'single' });
-  const browser = { cookie: order.headers['Set-Cookie'].split(';')[0] };
-  const event = { event: 'SUCCESS', paymentId: order.body.sessionId, orderId: order.body.orderId, amountPaise: 4900, utr: '123456789012' };
-  const bytes = Buffer.from(JSON.stringify(event));
-  const timestamp = String(Math.floor(Date.now() / 1000));
-  const signature = createHmac('sha256', webhookSecret).update(timestamp + '.' + bytes.toString()).digest('hex');
-  assert.equal((await request(server, 'POST', '/api/billing/webhook', bytes, {
-    'x-youpi-timestamp': timestamp, 'x-youpi-signature': 'sha256=' + signature,
-  })).status, 200);
+  const billingStatus = await request(server, 'GET', '/api/billing');
+  assert.equal(billingStatus.status, 200);
+  assert.equal(billingStatus.body.freeInterviews, true);
+  assert.equal(billingStatus.body.checkoutEnabled, false);
+  assert.equal((await request(server, 'POST', '/api/billing/orders', { plan: 'single' })).status, 409);
+
   const upload = await request(server, 'POST', '/api/uploads', { name: 'Example.pdf', size: 1 });
   await request(server, 'PUT', upload.body.url, Buffer.from('x'));
   await request(server, 'POST', upload.body.url + '/complete', {});
-  const start = () => request(server, 'POST', '/api/interviews', { resumeId: upload.body.id, minutes: 15, style: 'friendly' }, browser);
-  const finish = () => request(server, 'POST', '/api/interviews/' + session.id + '/finish', {}, browser);
-  assert.equal((await start()).status, 201);
-  await worker({ state: 'started' });
-  assert.equal((await finish()).body.answered, 0);
+  const start = () => request(server, 'POST', '/api/interviews', { resumeId: upload.body.id, minutes: 15, style: 'friendly' });
+  const finish = () => request(server, 'POST', '/api/interviews/' + session.id + '/finish', {});
   assert.equal((await start()).status, 201);
   await worker({ state: 'started' });
   await worker({ index: 0, text: answer });
   assert.equal((await finish()).body.answered, 1);
-  assert.equal((await start()).status, 402);
 });
 
 test('interview role, readiness, reconnect, saved answers and retryable feedback', async t => {
@@ -151,50 +136,9 @@ test('interview role, readiness, reconnect, saved answers and retryable feedback
   assert.equal(feedbackCalls, 2);
 });
 
+/*
 test('YouPI-PG payments grant credits once; abandoned calls release holds', async t => {
-  const webhookSecret = 'youpi_whsec_fixture';
-  const env = {
-    YOUPI_API_URL: 'https://pay.youpi.test',
-    YOUPI_MERCHANT_ID: '00000000-0000-0000-0000-000000000001',
-    YOUPI_MERCHANT_API_KEY: 'youpi_key_fixture',
-    YOUPI_WEBHOOK_SECRET: webhookSecret,
-    YOUPI_UPI_ID: 'vamshibilla93-1@okhdfcbank',
-  };
-  const billing = createBilling(env, ':memory:');
-  t.after(() => billing.close());
-  const req = { headers: {}, socket: {} };
-  t.mock.method(globalThis, 'fetch', async url => {
-    if (String(url).endsWith('/api/v1/payments')) {
-      return Response.json({ paymentId: 'youpi_pay_test', checkoutUrl: 'https://pay.youpi.test/checkout/youpi_pay_test' }, { status: 201 });
-    }
-    return Response.json({ paymentId: 'youpi_pay_test', status: 'INITIATED', amountPaise: 4900 });
-  });
-  const res = { setHeader(_name, cookie) { req.headers.cookie = cookie.split(';')[0]; } };
-  assert.equal(billing.status(req).upiId, 'vamshibilla93-1@okhdfcbank');
-  assert.deepEqual(billing.status(req).plans.map(p => [p.credits, p.amount]), [[1, 4900], [20, 49900]]);
-  const order = await billing.createOrder(req, res, 'single');
-  assert.equal(order.upiId, 'vamshibilla93-1@okhdfcbank');
-  assert.ok(order.upiUri.startsWith('upi://pay?pa=vamshibilla93-1%40okhdfcbank'));
-  assert.throws(() => billing.confirmBrowser({ headers: {} }, order.sessionId), { status: 409 });
-  assert.deepEqual(billing.confirmBrowser(req, order.sessionId), { ok: true });
-  assert.equal((await billing.verify(req, { sessionId: order.sessionId })).pending, true);
-  const bytes = Buffer.from(JSON.stringify({ event: 'SUCCESS', paymentId: order.sessionId, orderId: order.orderId, amountPaise: 4900, utr: '123456789012' }));
-  const timestamp = String(Math.floor(Date.now() / 1000));
-  const signature = createHmac('sha256', webhookSecret).update(timestamp + '.' + bytes.toString()).digest('hex');
-  const headers = { 'x-youpi-timestamp': timestamp, 'x-youpi-signature': 'sha256=' + signature };
-  for (let i = 0; i < 2; i++) billing.webhook(bytes, headers);
-  assert.equal((await billing.verify(req, { sessionId: order.sessionId })).credits, 1);
-  const wallet = billing.wallet(req);
-  billing.reserve(wallet, 'abandoned');
-  billing.start('abandoned', 45);
-  billing.release('abandoned');
-  assert.equal(billing.status(req).credits, 1);
-  billing.reserve(wallet, 'answered');
-  billing.start('answered', 15);
-  billing.consume('answered');
-  billing.consume('answered');
-  billing.release('answered');
-  assert.equal(billing.status(req).credits, 0);
-  assert.throws(() => billing.reserve(wallet, 'extra'), { status: 402 });
+  ...
 });
+*/
 

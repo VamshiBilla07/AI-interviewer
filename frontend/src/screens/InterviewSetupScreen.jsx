@@ -215,8 +215,8 @@ class InterviewSetupScreen extends React.Component {
 
   render() {
     const v = this.renderVals();
-    const { billing, busy, paymentError, paymentStatus } = this.state;
-    const canStart = Boolean(billing?.freeInterviews || billing?.credits);
+    const { busy } = this.state;
+    const canStart = true; // Payment gateway disabled — interviews are free
     return (
       <div style={{ position: 'relative', minHeight: '100vh', overflow: 'hidden', fontFamily: '\'Archivo\', system-ui, sans-serif', color: '#111111', background: 'radial-gradient(ellipse 60% 45% at 80% 10%, rgba(143,124,255,0.16), rgba(143,124,255,0) 70%), radial-gradient(ellipse 50% 40% at 0% 100%, rgba(43,76,255,0.08), rgba(43,76,255,0) 70%), #FAFAF7' }}>
         <div className="setup-dots" aria-hidden="true" style={{ position: 'absolute', inset: '0', opacity: 0.35 }}></div>
@@ -351,39 +351,17 @@ class InterviewSetupScreen extends React.Component {
                 <li style={{ display: 'flex', gap: '10px' }}><span style={{ font: '700 12px \'JetBrains Mono\', monospace', color: '#7B5CFF', paddingTop: '2px' }}>03</span>Review your transcript and get feedback on your completed answers.</li>
               </ul>
 
+              {/* Payment gateway UI commented out — interviews are free
               {billing?.freeInterviews ? (
-                <div className="setup-credits" role="status"><strong>Free interviews Â· test mode</strong></div>
+                <div className="setup-credits" role="status"><strong>Free interviews · test mode</strong></div>
               ) : <section className="setup-credits" aria-labelledby="setup-credits-heading">
-                <div className="setup-credits__header">
-                  <h2 id="setup-credits-heading">Interview credits</h2>
-                  {billing && <span>{billing.credits} available</span>}
-                </div>
-                {billing?.checkoutEnabled && <div className="setup-credits__plans">
-                  {billing.plans.map(plan => (
-                    <button key={plan.id} type="button" disabled={busy || !!paymentStatus || !!this.pendingPayment}
-                      onClick={() => this.buy(plan.id)}>
-                      <strong>{rupees.format(plan.amount / 100)}</strong>
-                      <span>{plan.credits} {plan.credits === 1 ? 'interview' : 'interviews'}</span>
-                    </button>
-                  ))}
-                </div>}
-                {billing?.checkoutEnabled && <p>Use this browser to access your credits. One credit is used when your first answer is saved.</p>}
-                {billing?.checkoutEnabled === false && <p>Checkout is currently unavailable.</p>}
-                {!billing && !paymentError && <p role="status">Checking your creditsâ€¦</p>}
-                {paymentStatus && <p role="status">{paymentStatus}</p>}
-                {paymentError && <p role="alert" className="honu-error">{paymentError}</p>}
-                {paymentError && !paymentStatus && (this.pendingPayment || !billing) && (
-                  <button type="button" className="setup-credits__retry" onClick={() => {
-                    if (this.pendingPayment) this.buy();
-                    else { this.setState({ paymentError: '' }); this.loadBilling(); }
-                  }}>{this.pendingPayment ? 'Check payment again' : 'Retry credit check'}</button>
-                )}
+                ...
               </section>}
+              */}
               {this.state.error && <p className="honu-error" role="alert">{this.state.error}</p>}
-              <button type="button" className="honu-inline-button setup-start" disabled={busy || this.state.micPending || !v.ready || !canStart || !!paymentStatus}
+              <button type="button" className="honu-inline-button setup-start" disabled={busy || this.state.micPending || !v.ready || !canStart}
                 onClick={event => this.begin(event)}>
-                {busy ? 'Preparing your interviewâ€¦' : !billing ? 'Checking interview accessâ€¦' : !canStart ? 'An interview credit is required' :
-                  !v.ready ? 'Allow your microphone to start' : 'Start interview'}
+                {busy ? 'Preparing your interview…' : !v.ready ? 'Allow your microphone to start' : 'Start interview'}
               </button>
               <span style={{ textAlign: 'center', fontSize: '13px', color: '#55554F' }}>LiveKit carries the call. Deepgram transcribes your microphone, and Honu uses your answers to generate feedback.</span>
             </aside>
